@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>修改个人档案</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container" style="max-width: 600px; margin-top: 50px;">
+        <div class="card">
+            <h2>修改 {{ user.username }} 的档案</h2>
+            <form method="POST">
+                <div class="form-group">
+                    <label>个人标签 (用英文逗号分隔)：</label>
+                    <input type="text" name="tags" value="{{ user.tags or '' }}" placeholder="例如：无情车头, 建筑师, 战地记者">
+                </div>
+                <div class="form-group">
+                    <label>个人简介：</label>
+                    <textarea name="intro" rows="4">{{ user.intro or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label>个人高光时刻：</label>
+                    <textarea name="highlight" rows="3">{{ user.highlight or '' }}</textarea>
+                </div>
+                <div style="text-align: right;">
+                    <a href="{{ url_for('index') }}" style="margin-right: 15px; color: #666; text-decoration: none;">取消</a>
+                    <button type="submit" class="btn-primary">保存修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

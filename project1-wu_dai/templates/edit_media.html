@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>编辑媒体文件</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .preview-box { margin-bottom: 20px; text-align: center; background: #000; border-radius: 8px; padding: 10px; }
+        .preview-box img, .preview-box video { max-width: 100%; max-height: 300px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 600px; margin-top: 50px;">
+        <div class="card">
+            <h2>编辑媒体文件</h2>
+
+            <!-- Flash 消息提示 -->
+            {% with messages = get_flashed_messages() %}
+              {% if messages %}
+                <ul class="flashes">
+                {% for msg in messages %}<li>{{ msg }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            {% endwith %}
+
+            <!-- 媒体预览区 -->
+            <div class="preview-box">
+                {% if media.file_type == 'image' %}
+                    <img src="{{ url_for('static', filename='uploads/' + media.filename) }}" alt="预览图">
+                {% else %}
+                    <video controls>
+                        <source src="{{ url_for('static', filename='uploads/' + media.filename) }}" type="video/mp4">
+                        您的浏览器不支持视频播放。
+                    </video>
+                {% endif %}
+            </div>
+
+            <!-- 修改分类表单 -->
+            <form method="POST">
+                <div class="form-group">
+                    <label>所属板块：</label>
+                    <select name="category" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc;">
+                        <option value="memory" {% if media.category == 'memory' %}selected{% endif %}>📸 共同的回忆</option>
+                        <option value="crime" {% if media.category == 'crime' %}selected{% endif %}>⚠️ 犯罪现场记录</option>
+                    </select>
+                </div>
+                <div style="text-align: right; margin-top: 20px;">
+                    <a href="{{ url_for('index') }}" style="margin-right: 15px; color: #666; text-decoration: none;">取消</a>
+                    <button type="submit" class="btn-primary">保存修改</button>
+                </div>
+            </form>
+
+            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
+
+            <!-- 删除表单 -->
+            <form method="POST" onsubmit="return confirm('确定要彻底删除这个文件吗？此操作不可恢复！');">
+                <input type="hidden" name="action" value="delete">
+                <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer;">
+                    🗑️ 删除此文件
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>账户安全设置</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container" style="max-width: 600px; margin-top: 50px;">
+        <div class="card">
+            <h2 style="margin-top: 0; color: #e74c3c; border-bottom: 2px solid #eee; padding-bottom: 10px;">⚙️ 账户安全设置</h2>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages" style="margin-top: 15px;">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}"
+                                 style="padding: 10px; border-radius: 6px; margin-bottom: 10px;
+                                        background-color: {{ '#fdecea' if category == 'error' else '#e8f8f5' }};
+                                        color: {{ '#e74c3c' if category == 'error' else '#27ae60' }};">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('account_settings') }}" id="settingsForm">
+                <div class="form-group">
+                    <label>当前用户名：</label>
+                    <input type="text" name="new_username" value="{{ session.get('username') }}" required>
+                    <small style="color: #888; display: block; margin-top: 5px;">修改后，您需要重新登录。</small>
+                </div>
+
+                <hr style="border: 0; border-top: 1px dashed #ccc; margin: 25px 0;">
+
+                <h3 style="font-size: 16px; color: #2c3e50;">修改密码</h3>
+                <div class="form-group">
+                    <label>原密码：</label>
+                    <input type="password" name="old_password" placeholder="验证身份必填" required>
+                </div>
+                <div class="form-group">
+                    <label>新密码：</label>
+                    <input type="password" name="new_password" id="new_password" placeholder="留空则不修改密码">
+                </div>
+                <div class="form-group">
+                    <label>确认新密码：</label>
+                    <input type="password" name="confirm_password" id="confirm_password" placeholder="再次输入新密码">
+                </div>
+
+                <div style="text-align: right; margin-top: 30px;">
+                    <a href="{{ url_for('index') }}" style="margin-right: 15px; color: #666; text-decoration: none;">返回主页</a>
+                    <button type="submit" class="btn-primary" style="background-color: #e74c3c;">保存更改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 简单的前端校验脚本 -->
+    <script>
+        document.getElementById('settingsForm').addEventListener('submit', function(e) {
+            var newPwd = document.getElementById('new_password').value;
+            var confirmPwd = document.getElementById('confirm_password').value;
+            if (newPwd !== confirmPwd) {
+                e.preventDefault();
+                alert('两次输入的新密码不一致，请检查！');
+            }
+        });
+    </script>
+</body>
+</html>

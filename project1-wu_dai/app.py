@@ -1,7 +1,10 @@
 """
-共同的游戏时光
+小队成员展示
+自定义标签，简介,,,
+共同的游戏时光(视频/图片)
 wu_dai的罪证上传
 动态信息交互
+ps:视频限制100MB(服务器内存有限)
 """
 
 import pymysql
@@ -26,14 +29,107 @@ app.secret_key = 'your_secret_key'
 
 UPLOAD_FOLDER = os.path.join(app.root_path, 'static', 'uploads')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 1000 * 1024 * 1024  # 1000MB
+app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB
 if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 
+def init_db():
+    """初始化数据库：创建表结构及默认数据（仅第一次执行）"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            # 1. 创建 user 表
+            cursor.execute("""
+                           CREATE TABLE IF NOT EXISTS user
+                           (
+                               id
+                               INT
+                               AUTO_INCREMENT
+                               PRIMARY
+                               KEY,
+                               username
+                               VARCHAR
+                           (
+                               50
+                           ) NOT NULL UNIQUE,
+                               password VARCHAR
+                           (
+                               100
+                           ) NOT NULL,
+                               tags VARCHAR
+                           (
+                               255
+                           ) DEFAULT '无',
+                               intro TEXT DEFAULT '无',
+                               highlight TEXT DEFAULT '暂无高光记录'
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                           """)
+
+            # 2. 创建 comments 表
+            cursor.execute("""
+                           CREATE TABLE IF NOT EXISTS comments
+                           (
+                               id
+                               INT
+                               AUTO_INCREMENT
+                               PRIMARY
+                               KEY,
+                               username
+                               VARCHAR
+                           (
+                               50
+                           ) NOT NULL,
+                               content TEXT NOT NULL,
+                               create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                           """)
+
+            # 3. 创建 media 表
+            cursor.execute("""
+                           CREATE TABLE IF NOT EXISTS media
+                           (
+                               id
+                               INT
+                               AUTO_INCREMENT
+                               PRIMARY
+                               KEY,
+                               filename
+                               VARCHAR
+                           (
+                               255
+                           ) NOT NULL,
+                               file_type ENUM
+                           (
+                               'image',
+                               'video'
+                           ) NOT NULL,
+                               category VARCHAR
+                           (
+                               50
+                           ) DEFAULT 'memory',
+                               uploader_id INT DEFAULT NULL,
+                               upload_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                           """)
+
+            # 4. 检查并插入默认管理员账号
+            cursor.execute("SELECT id FROM user WHERE username = 'admin'")
+            if not cursor.fetchone():
+                cursor.execute("""
+                               INSERT INTO user (username, password, tags, intro, highlight)
+                               VALUES ('admin', ':123456', '无', '无', '无')
+                               """)
+                print("✅ 初始化完成：已创建数据表并生成默认管理员 (admin/:123456)")
+            else:
+                print("ℹ️ 数据库已存在，跳过初始化。")
+        conn.commit()
+    except pymysql.MySQLError as e:
+        print(f"❌ 数据库初始化失败: {e}")
+    finally:
+        conn.close()
 
 def get_db_connection():
     return pymysql.connect(**DB_CONFIG)
-
 
 @app.route('/')
 def index():
@@ -220,8 +316,8 @@ def register():
                     flash("该用户名已被占用，请换一个！", "error")
                     return redirect(url_for('register'))
 
-                default_tags = "新兵, 菜鸟"
-                default_intro = "初来乍到，请多关照。"
+                default_tags = "无"
+                default_intro = "无"
                 default_highlight = "暂无高光记录"
 
                 sql = """
@@ -235,7 +331,7 @@ def register():
 
             session['username'] = username
             session['user_id'] = new_user_id
-            flash("注册成功！欢迎加入生存小队！", "success")
+            flash("注册成功！欢迎归队！", "success")
             return redirect(url_for('index'))
 
         except pymysql.MySQLError as e:
@@ -415,4 +511,6 @@ def edit_media(media_id):
     return render_template('edit_media.html', media=media)
 
 if __name__ == "__main__":
+    init_db()
+
     app.run(debug=True)

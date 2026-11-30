@@ -137,7 +137,7 @@ def index():
     try:
         with conn.cursor() as cursor:
             # 增加 WHERE username != 'admin' 过滤掉管理员，在小队列表中影藏管理员
-            cursor.execute("SELECT id, username, tags, intro, highlight FROM user WHERE username != 'admin'")
+            cursor.execute("SELECT id, username, tags, intro, highlight FROM user WHERE username <> 'admin'")
             members = cursor.fetchall()
 
             cursor.execute("SELECT username, content, create_time FROM comments ORDER BY create_time DESC")

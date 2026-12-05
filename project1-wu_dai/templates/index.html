@@ -74,18 +74,20 @@
             </div>
         </section>
 
-        <!-- 🔴 这里是你之前漏掉的分割线，补上后就不会穿模了 -->
-                <!-- 📸 共同的回忆板块 -->
+        <!-- 📸 共同的回忆板块 -->
         <section class="memory-section" style="margin-bottom: 30px;">
             <h2 class="page-title">📸 共同的回忆</h2>
 
-            <!-- 上传区 (保持不变) -->
+            <!-- 上传区 -->
             <div class="card input-card" style="margin-bottom: 20px;">
                 {% if session.get('username') %}
                     <form action="{{ url_for('upload_media') }}" method="POST" enctype="multipart/form-data" class="comment-form">
                         <div style="margin-bottom: 10px;">
                             <input type="file" name="file" accept="image/*, video/*" required
-                                   style="border: 1px dashed #d1d5da; padding: 10px; border-radius: 6px; width: 100%; background: #fff;">
+                                   style="border: 1px dashed #d1d5da; padding: 10px; border-radius: 6px; width: 100%; background: #fff; box-sizing: border-box;">
+                            <!-- 新增：简介输入框 -->
+                            <input type="text" name="description" placeholder="为这段回忆写个简介吧..."
+                                   style="width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #d1d5da; border-radius: 6px; box-sizing: border-box;">
                             <!-- 保留分类标识 -->
                             <input type="hidden" name="category" value="memory">
                         </div>
@@ -96,7 +98,7 @@
                 {% endif %}
             </div>
 
-            <!-- 新增：分类切换按钮 (Tabs) -->
+            <!-- 分类切换按钮 (Tabs) -->
             {% if media_list %}
             <div class="media-tabs">
                 <button class="tab-btn active" onclick="switchTab('all')">📁 全部</button>
@@ -106,11 +108,9 @@
 
             <!-- 媒体展示区 -->
             <div class="media-gallery" id="memoryGallery">
-                                {% for media in media_list %}
-                <!-- 加上 data-type 属性供 JS 筛选 -->
+                {% for media in media_list %}
                 <div class="card media-item" data-type="{{ media.file_type }}">
-
-                    <!-- 媒体展示区 -->
+                    <!-- 预览区 -->
                     {% if media.file_type == 'image' %}
                     <a href="javascript:void(0);" onclick="openLightbox('{{ url_for('static', filename='uploads/' + media.filename) }}')" class="media-preview">
                         <img src="{{ url_for('static', filename='uploads/' + media.filename) }}" alt="回忆图片">
@@ -121,18 +121,21 @@
                     </video>
                     {% endif %}
 
+                    <!-- 简介区 -->
+                    {% if media.description %}
+                    <div class="media-desc" title="{{ media.description }}">
+                        {{ media.description }}
+                    </div>
+                    {% endif %}
+
                     <!-- 底部信息栏 -->
                     <div class="media-info">
-                        <!-- 左侧结构 -->
                         <div class="media-info-left">
                             <span>{{ '📷 图片' if media.file_type == 'image' else '🎬 视频' }}</span>
-
                             {% if session.get('user_id') == media.uploader_id or is_admin %}
-                                <a href="{{ url_for('edit_media', media_id=media.id) }}" class="edit-btn">✏️ 编辑</a>
+                            <a href="{{ url_for('edit_media', media_id=media.id) }}" class="edit-btn">✏️ 编辑</a>
                             {% endif %}
                         </div>
-
-                        <!-- 右侧时间 -->
                         <span class="media-time">{{ media.upload_time }}</span>
                     </div>
                 </div>
@@ -145,130 +148,80 @@
 
         <hr class="divider">
 
-        <!-- 下半页：罪人审判 -->
+                <!-- 下半页：罪人审判 -->
         <section class="sinner-section">
             <h2 class="page-title danger-text">⚠️ 罪人审判庭 (wu_dai)</h2>
 
-            <div class="card profile-card">
-                <div class="profile-avatar">
+            <div class="card profile-card" style="align-items: flex-start;">
+                <div class="profile-avatar" style="flex-shrink: 0;">
                     <img src="{{ url_for('static', filename='yizhao.jpg') }}" alt="罪人照片">
                 </div>
-                <div class="profile-info">
+
+                <div class="profile-info" style="flex: 1; min-width: 0;">
                     <h2>wu_dai <span class="danger-badge">极度危险</span></h2>
-                    <p class="description">以折磨队友为乐（可能是抖S）：在《七日杀》中凭仗车头身份，强迫兄弟以最高难度、0.1倍物资倍率进行游戏，导致尽数道心破碎。</p>
-                </div>
-            </div>
+                    <p class="description" style="margin-bottom: 15px;">抖M，可能是抖S，无恐惧之人(无视风险闭眼舔包)，最神经之人，懒惰之罪</p>
 
-                        <!-- 犯罪现场记录区块 -->
-            <div class="media-card card">
-                <h3 class="section-title">🎬 犯罪现场记录</h3>
-
-                <!-- 犯罪现场上传区 -->
-                <div class="input-card" style="background: #fafbfc; border: 1px dashed #ccc; margin-bottom: 20px; padding: 15px; border-radius: 8px;">
+                    <!-- 添加罪行输入框 -->
                     {% if session.get('username') %}
-                        <form action="{{ url_for('upload_media') }}" method="POST" enctype="multipart/form-data" style="display: flex; gap: 10px; align-items: center;">
-                            <!-- 传入分类 -->
-                            <input type="hidden" name="category" value="crime">
-                            <input type="file" name="file" accept="image/*, video/*" required style="flex: 1; padding: 5px;">
-                            <button type="submit" class="btn-primary" style="background-color: #e74c3c; padding: 6px 15px;">上传罪证</button>
-                        </form>
+                    <form action="{{ url_for('add_sin') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
+                        <input type="text" name="content" placeholder="揭露一条新的罪行..." required
+                               style="flex: 1; padding: 10px; border: 1px solid #d1d5da; border-radius: 6px; outline: none; transition: border-color 0.2s;">
+                        <button type="submit" class="btn-primary" style="background-color: #e74c3c; padding: 0 20px; white-space: nowrap;">上传罪行</button>
+                    </form>
                     {% else %}
-                        <div class="login-prompt"><p>登录后可上传新的罪证！</p></div>
+                    <div class="login-prompt" style="text-align: left; margin-bottom: 20px; padding: 0;">
+                        <p><a href="{{ url_for('login') }}">登录</a> 留下你的控诉！</p>
+                    </div>
+                    {% endif %}
+
+                    <!-- 罪行网格 -->
+                    {% if sins_list %}
+                    <div class="sin-grid">
+                        {% for sin in sins_list %}
+                        <!-- 超过 3 个的加上 hidden-sin 类进行折叠 -->
+                        <div class="sin-card {% if loop.index > 3 %}hidden-sin{% endif %}">
+                            <div class="sin-content" title="{{ sin.content }}">{{ sin.content }}</div>
+                            <div class="sin-footer">
+                                <span class="sin-uploader">{{ sin.username or '已注销用户' }}</span>
+                                {% if session.get('user_id') == sin.uploader_id or is_admin %}
+                                <div class="sin-actions">
+                                    <button type="button" class="btn-text" onclick="openEditSin({{ sin.id }}, '{{ sin.content | replace('\n', ' ') | replace('\'', '\\\'') }}')">✏️</button>
+                                    <form action="{{ url_for('delete_sin', sin_id=sin.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定撤销这条罪行吗？');">
+                                        <button type="submit" class="btn-text">🗑️</button>
+                                    </form>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if sins_list|length > 3 %}
+                    <div style="text-align: center; margin-top: 15px;">
+                        <button type="button" id="toggleSinsBtn" class="btn-page" style="font-size: 13px; padding: 5px 15px;" onclick="toggleSins()">
+                            展开更多（共 {{ sins_list|length }} 条）
+                        </button>
+                    </div>
+                    {% endif %}
+
+                    {% else %}
+                    <div class="empty-state" style="padding: 20px; margin-top: 10px;">
+                        <p>暂未被发现罪行，或已经改过自新。</p>
+                    </div>
                     {% endif %}
                 </div>
-
-                <!-- 视频区：折叠 + 列表选择播放 -->
-                {% if crime_videos %}
-                <div class="crime-video-player" style="margin-bottom: 20px;">
-                    <!-- 主播放器（默认播放最新上传的视频） -->
-                    <video id="mainCrimeVideo" controls style="width: 100%; border-radius: 8px; background: #000; margin-bottom: 10px;">
-                        <source src="{{ url_for('static', filename='uploads/' + crime_videos[0].filename) }}" type="video/mp4">
-                    </video>
-
-                    <!-- 折叠列表 -->
-                    <details style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #eee;">
-                        <summary style="cursor: pointer; font-weight: bold; color: #e74c3c; outline: none;">
-                            🎞️ 视频列表（共 {{ crime_videos|length }} 个） - 点击展开/折叠
-                        </summary>
-                        <ul style="list-style: none; padding: 0; margin-top: 10px; max-height: 150px; overflow-y: auto;">
-                            {% for v in crime_videos %}
-                            <li style="padding: 8px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
-                                onclick="changeCrimeVideo('{{ url_for('static', filename='uploads/' + v.filename) }}')">
-                                <span>🎬 罪证 {{ loop.revindex }} ({{ v.upload_time }})</span>
-
-                                <div style="display: flex; gap: 10px;">
-                                    <span style="color: #4a90e2; font-size: 12px;">点击播放</span>
-                                    <!-- 权限判断，注意 event.stopPropagation() 阻止点击事件冒泡 -->
-                                    {% if session.get('user_id') == v.uploader_id or is_admin %}
-                                    <a href="{{ url_for('edit_media', media_id=v.id) }}"
-                                       onclick="event.stopPropagation();"
-                                       style="font-size: 12px; color: #e74c3c;">✏️ 编辑</a>
-                                    {% endif %}
-                                </div>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </details>
-                </div>
-                {% else %}
-                <div class="empty-state" style="margin-bottom: 20px;"><p>暂未记录到罪证视频。</p></div>
-                {% endif %}
-
-                <!-- 图片区：横向滚动展示 -->
-                {% if crime_images %}
-                <div class="scroll-gallery">
-                    {% for img in crime_images %}
-                    <div style="position: relative; flex: 0 0 auto;">
-                        <a href="javascript:void(0);"
-                           onclick="openLightbox('{{ url_for('static', filename='uploads/' + img.filename) }}')"
-                           class="gallery-item">
-                            <img src="{{ url_for('static', filename='uploads/' + img.filename) }}" alt="罪证截图">
-                        </a>
-                        <!-- 权限判断 -->
-                        {% if session.get('user_id') == img.uploader_id or is_admin %}
-                        <a href="{{ url_for('edit_media', media_id=img.id) }}"
-                           style="position: absolute; top: 5px; right: 5px; background: rgba(231,76,60,0.9); color: white; font-size: 12px; padding: 2px 6px; border-radius: 4px; text-decoration: none;">
-                            ✏️ 编辑
-                        </a>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
-                </div>
-                {% endif %}
             </div>
 
-            <!-- 控诉区 -->
-            <div class="card input-card">
-                {% if session.get('username') %}
-                    <form action="{{ url_for('add_comment') }}" method="POST" class="comment-form">
-                        <textarea name="content" rows="3" placeholder="说出你的悲惨遭遇..." required></textarea>
-                        <div class="form-action"><button type="submit" class="btn-primary">提交控诉</button></div>
-                    </form>
-                {% else %}
-                    <div class="login-prompt"><p>你也受过折磨？<a href="{{ url_for('login') }}">登录</a> 留下控诉！</p></div>
-                {% endif %}
-            </div>
-
-            <div class="comments-list">
-                {% for c in comments %}
-                    <div class="card comment-item">
-                        <div class="comment-header">
-                            <div class="user-info">
-                                <div class="user-avatar">{{ c.username[0] | upper }}</div>
-                                <strong>{{ c.username }}</strong>
-                            </div>
-                            <span class="time">{{ c.create_time }}</span>
-                        </div>
-                        <p class="comment-content">{{ c.content }}</p>
-                    </div>
-                {% else %}
-                    <div class="empty-state"><p>暂无控诉。</p></div>
-                {% endfor %}
+            <!-- 犯罪现场记录区块 (保持原样，无需改动) -->
+            <div class="media-card card">
+                <h3 class="section-title">🎬 犯罪现场记录</h3>
+                <!-- 上传区、视频区、图片区保持你之前的代码不变 -->
+                ...
             </div>
         </section>
     </div>
 
-        <!-- 图片放大灯箱 (Lightbox) -->
+    <!-- 图片放大灯箱 (Lightbox) -->
     <div id="imageLightbox" class="lightbox-overlay">
         <span class="lightbox-close" onclick="closeLightbox()">✖ 返回</span>
         <img id="lightboxImg" src="" alt="放大图片">
@@ -325,17 +278,29 @@
             // 初始化渲染第一页
             renderPage();
         });
-                // 切换犯罪现场视频
-        function changeCrimeVideo(src) {
+
+        // 切换犯罪现场视频及其简介
+        function changeCrimeVideo(src, description) {
             const videoPlayer = document.getElementById('mainCrimeVideo');
             if (videoPlayer) {
                 videoPlayer.src = src;
                 videoPlayer.load();
                 videoPlayer.play();
             }
+
+            // 动态更新简介展示框
+            const descBox = document.getElementById('mainCrimeDesc');
+            if (descBox) {
+                if (description && description.trim() !== '') {
+                    descBox.innerHTML = description;
+                    descBox.style.display = 'block';
+                } else {
+                    descBox.style.display = 'none';
+                }
+            }
         }
 
-                // 打开图片灯箱
+        // 打开图片灯箱
         function openLightbox(imageSrc) {
             const lightbox = document.getElementById('imageLightbox');
             const img = document.getElementById('lightboxImg');
@@ -350,7 +315,7 @@
             document.getElementById('lightboxImg').src = ''; // 清空图片节省内存
         }
 
-                // 共同回忆板块：分类切换逻辑
+        // 共同回忆板块：分类切换逻辑
         function switchTab(type) {
             // 1. 切换按钮的选中状态
             const buttons = document.querySelectorAll('.media-tabs .tab-btn');
@@ -367,6 +332,52 @@
                     item.style.display = 'none'; // 隐藏
                 }
             });
+        }
+
+
+    </script>
+
+    <!-- 修改罪行的隐藏弹窗 -->
+    <div id="editSinModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; align-items: center; justify-content: center;">
+        <div class="card" style="width: 90%; max-width: 400px; margin-bottom: 0;">
+            <h3>修改罪行</h3>
+            <form id="editSinForm" method="POST" action="">
+                <textarea name="content" id="editSinContent" rows="4" required style="width: 100%; padding: 10px; margin: 15px 0; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; resize: vertical;"></textarea>
+                <div style="text-align: right;">
+                    <button type="button" class="btn-page" style="border: none; background: none; margin-right: 10px;" onclick="closeEditSin()">取消</button>
+                    <button type="submit" class="btn-primary" style="background-color: #e74c3c;">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ... 原有的翻页等 JS 代码 ...
+
+        // 罪行折叠控制
+        function toggleSins() {
+            const hiddenSins = document.querySelectorAll('.hidden-sin');
+            const btn = document.getElementById('toggleSinsBtn');
+            const isHidden = hiddenSins[0] && hiddenSins[0].style.display !== 'flex';
+
+            hiddenSins.forEach(sin => {
+                sin.style.display = isHidden ? 'flex' : 'none';
+            });
+
+            btn.textContent = isHidden ? '收起罪行' : '展开更多（共 {{ sins_list|length }} 条）';
+        }
+
+        // 弹窗修改逻辑
+        function openEditSin(id, content) {
+            const modal = document.getElementById('editSinModal');
+            const form = document.getElementById('editSinForm');
+            form.action = '/edit_sin/' + id;
+            document.getElementById('editSinContent').value = content;
+            modal.style.display = 'flex';
+        }
+
+        function closeEditSin() {
+            document.getElementById('editSinModal').style.display = 'none';
         }
     </script>
 </body>

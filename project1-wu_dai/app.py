@@ -13,6 +13,7 @@ import time
 from werkzeug.utils import secure_filename
 from flask import (Flask, request, render_template, flash,
                    url_for, redirect, session)
+from init_db import init_database, get_db_connection
 
 DB_CONFIG = {
     'host': '127.0.0.1',
@@ -33,168 +34,159 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB
 if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 
-def init_db():
-    """初始化数据库：创建表结构及默认数据（仅第一次执行）"""
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            # 1. 创建 user 表
-            cursor.execute("""
-                           CREATE TABLE IF NOT EXISTS user
-                           (
-                               id
-                               INT
-                               AUTO_INCREMENT
-                               PRIMARY
-                               KEY,
-                               username
-                               VARCHAR
-                           (
-                               50
-                           ) NOT NULL UNIQUE,
-                               password VARCHAR
-                           (
-                               100
-                           ) NOT NULL,
-                               tags VARCHAR
-                           (
-                               255
-                           ) DEFAULT '无',
-                               intro TEXT DEFAULT '无',
-                               highlight TEXT DEFAULT '暂无高光记录'
-                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-                           """)
-
-            # 2. 创建 comments 表
-            cursor.execute("""
-                           CREATE TABLE IF NOT EXISTS comments
-                           (
-                               id
-                               INT
-                               AUTO_INCREMENT
-                               PRIMARY
-                               KEY,
-                               username
-                               VARCHAR
-                           (
-                               50
-                           ) NOT NULL,
-                               content TEXT NOT NULL,
-                               create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-                           """)
-
-            # 3. 创建 media 表
-            cursor.execute("""
-                           CREATE TABLE IF NOT EXISTS media
-                           (
-                               id
-                               INT
-                               AUTO_INCREMENT
-                               PRIMARY
-                               KEY,
-                               filename
-                               VARCHAR
-                           (
-                               255
-                           ) NOT NULL,
-                               file_type ENUM
-                           (
-                               'image',
-                               'video'
-                           ) NOT NULL,
-                               category VARCHAR
-                           (
-                               50
-                           ) DEFAULT 'memory',
-                               uploader_id INT DEFAULT NULL,
-                               upload_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                               ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-                           """)
-
-            # 4. 检查并插入默认管理员账号
-            cursor.execute("SELECT id FROM user WHERE username = 'admin'")
-            if not cursor.fetchone():
-                cursor.execute("""
-                               INSERT INTO user (username, password, tags, intro, highlight)
-                               VALUES ('admin', ':123456', '无', '无', '无')
-                               """)
-                print("✅ 初始化完成：已创建数据表并生成默认管理员 (admin/:123456)")
-            else:
-                print("ℹ️ 数据库已存在，跳过初始化。")
-        conn.commit()
-    except pymysql.MySQLError as e:
-        print(f"❌ 数据库初始化失败: {e}")
-    finally:
-        conn.close()
-
 def get_db_connection():
     return pymysql.connect(**DB_CONFIG)
+
 
 @app.route('/')
 def index():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            # 增加 WHERE username != 'admin' 过滤掉管理员，在小队列表中影藏管理员
             cursor.execute("SELECT id, username, tags, intro, highlight FROM user WHERE username <> 'admin'")
             members = cursor.fetchall()
 
-            cursor.execute("SELECT username, content, create_time FROM comments ORDER BY create_time DESC")
-            comments = cursor.fetchall()
-
-            # 共同的回忆
+            # 媒体查询不变
             cursor.execute("SELECT * FROM media WHERE category = 'memory' ORDER BY upload_time DESC")
             memory_list = cursor.fetchall()
-
-            # 犯罪现场记录 (视频)
-            cursor.execute("SELECT * FROM media WHERE category = 'crime' AND file_type = 'video' ORDER BY upload_time DESC")
+            cursor.execute(
+                "SELECT * FROM media WHERE category = 'crime' AND file_type = 'video' ORDER BY upload_time DESC")
             crime_videos = cursor.fetchall()
-
-            # 犯罪现场记录 (图片)
-            cursor.execute("SELECT * FROM media WHERE category = 'crime' AND file_type = 'image' ORDER BY upload_time DESC")
+            cursor.execute(
+                "SELECT * FROM media WHERE category = 'crime' AND file_type = 'image' ORDER BY upload_time DESC")
             crime_images = cursor.fetchall()
+
+            # 新增：查询所有罪行
+            cursor.execute("""
+                           SELECT s.id, s.content, s.uploader_id, s.create_time, u.username
+                           FROM sins s
+                                    LEFT JOIN user u ON s.uploader_id = u.id
+                           ORDER BY s.create_time DESC
+                           """)
+            sins_list = cursor.fetchall()
     finally:
         conn.close()
 
-    # 判断当前用户是否为管理员
     is_admin = session.get('username') == 'admin'
 
     return render_template('index.html',
                            members=members,
-                           comments=comments,
                            media_list=memory_list,
                            crime_videos=crime_videos,
                            crime_images=crime_images,
+                           sins_list=sins_list,
                            is_admin=is_admin)
 
 
-@app.route('/add_comment', methods=['POST'])
-def add_comment():
+# ================= 罪行相关路由 =================
+@app.route('/add_sin', methods=['POST'])
+def add_sin():
     if 'username' not in session:
-        flash("请先登录后再发表评价！")
+        flash("请先登录后再揭露罪行！")
         return redirect(url_for('login'))
 
     content = request.form.get('content', '').strip()
     if not content:
-        flash("评价内容不能为空！")
+        flash("罪行内容不能为空！")
         return redirect(url_for('index'))
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO comments (username, content) VALUES (%s, %s)",
-                (session['username'], content)
+                "INSERT INTO sins (uploader_id, content) VALUES (%s, %s)",
+                (session.get('user_id'), content)
             )
         conn.commit()
-        flash("评价发布成功！")
+        flash("罪行已记录！")
     except Exception as e:
         conn.rollback()
-        flash(f"发布失败: {e}")
+        flash(f"记录失败: {e}")
     finally:
         conn.close()
     return redirect(url_for('index'))
+
+
+@app.route('/edit_sin/<int:sin_id>', methods=['POST'])
+def edit_sin(sin_id):
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    new_content = request.form.get('content', '').strip()
+    if not new_content:
+        return redirect(url_for('index'))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT uploader_id FROM sins WHERE id=%s", (sin_id,))
+            sin = cursor.fetchone()
+            if not sin:
+                return redirect(url_for('index'))
+
+            if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
+                flash("你无权修改此罪行！")
+                return redirect(url_for('index'))
+
+            cursor.execute("UPDATE sins SET content=%s WHERE id=%s", (new_content, sin_id))
+        conn.commit()
+        flash("罪行修改成功！")
+    finally:
+        conn.close()
+    return redirect(url_for('index'))
+
+
+@app.route('/delete_sin/<int:sin_id>', methods=['POST'])
+def delete_sin(sin_id):
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT uploader_id FROM sins WHERE id=%s", (sin_id,))
+            sin = cursor.fetchone()
+            if not sin:
+                return redirect(url_for('index'))
+
+            if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
+                flash("你无权删除此罪行！")
+                return redirect(url_for('index'))
+
+            cursor.execute("DELETE FROM sins WHERE id=%s", (sin_id,))
+        conn.commit()
+        flash("罪行已撤销！")
+    finally:
+        conn.close()
+    return redirect(url_for('index'))
+
+#评价发布是否要更改为罪行审判？ //直接将评价改为罪行？有感觉吗？
+# @app.route('/add_comment', methods=['POST'])
+# def add_comment():
+#     if 'username' not in session:
+#         flash("请先登录后再发表评价！")
+#         return redirect(url_for('login'))
+#
+#     content = request.form.get('content', '').strip()
+#     if not content:
+#         flash("评价内容不能为空！")
+#         return redirect(url_for('index'))
+#
+#     conn = get_db_connection()
+#     try:
+#         with conn.cursor() as cursor:
+#             cursor.execute(
+#                 "INSERT INTO comments (username, content) VALUES (%s, %s)",
+#                 (session['username'], content)
+#             )
+#         conn.commit()
+#         flash("评价发布成功！")
+#     except Exception as e:
+#         conn.rollback()
+#         flash(f"发布失败: {e}")
+#     finally:
+#         conn.close()
+#     return redirect(url_for('index'))
 
 
 @app.route('/edit_profile/<int:user_id>', methods=['GET', 'POST'])
@@ -226,7 +218,7 @@ def edit_profile(user_id):
                 flash("你无权修改他人的档案！")
                 return redirect(url_for('index'))
 
-            # 如果是管理员修改别人的档案，我们需要同步更新 user 表的 username 吗？
+            # 如果是管理员修改别人的档案，需要同步更新 user 表的 username 吗？
             # 通常管理员改的是别人简介，所以提交上来的表单不包含用户名修改
             if request.method == 'POST':
                 tags = request.form.get('tags', '')
@@ -423,6 +415,7 @@ def upload_media():
 
     file = request.files['file']
     category = request.form.get('category', 'memory')
+    description = request.form.get('description', '').strip()  # 新增：获取简介
 
     if file.filename == '':
         flash("没有选择文件！")
@@ -447,10 +440,9 @@ def upload_media():
         conn = get_db_connection()
         try:
             with conn.cursor() as cursor:
-                # 重要：保存 uploader_id
                 cursor.execute(
-                    "INSERT INTO media (filename, file_type, category, uploader_id) VALUES (%s, %s, %s, %s)",
-                    (unique_filename, file_type, category, session.get('user_id'))
+                    "INSERT INTO media (filename, file_type, category, uploader_id, description) VALUES (%s, %s, %s, %s, %s)",
+                    (unique_filename, file_type, category, session.get('user_id'), description)   #读取简介
                 )
             conn.commit()
             flash("文件上传成功！")
@@ -463,7 +455,7 @@ def upload_media():
     return redirect(url_for('index'))
 
 
-# ================= 新增：媒体编辑与删除 =================
+# ================= 媒体编辑与删除 =================
 @app.route('/edit_media/<int:media_id>', methods=['GET', 'POST'])
 def edit_media(media_id):
     if 'username' not in session:
@@ -499,11 +491,18 @@ def edit_media(media_id):
                     flash("文件已彻底删除！")
                     return redirect(url_for('index'))
 
+                # 接收新分类和新简介
                 new_category = request.form.get('category')
+                new_description = request.form.get('description', '').strip()
+
                 if new_category in ['memory', 'crime']:
-                    cursor.execute("UPDATE media SET category=%s WHERE id=%s", (new_category, media_id))
+                    # 更新数据库（加上 description）
+                    cursor.execute(
+                        "UPDATE media SET category=%s, description=%s WHERE id=%s",
+                        (new_category, new_description, media_id)
+                    )
                     conn.commit()
-                    flash("分类修改成功！")
+                    flash("分类与简介修改成功！")
                     return redirect(url_for('index'))
     finally:
         conn.close()
@@ -511,6 +510,5 @@ def edit_media(media_id):
     return render_template('edit_media.html', media=media)
 
 if __name__ == "__main__":
-    init_db()
-
+    # init_db()
     app.run(debug=True)

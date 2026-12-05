@@ -35,7 +35,7 @@
                 {% endif %}
             </div>
 
-            <!-- 修改分类表单 -->
+            <!-- 修改表单 -->
             <form method="POST">
                 <div class="form-group">
                     <label>所属板块：</label>
@@ -44,6 +44,13 @@
                         <option value="crime" {% if media.category == 'crime' %}selected{% endif %}>⚠️ 犯罪现场记录</option>
                     </select>
                 </div>
+
+                <!-- 新增：简介修改框 -->
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>内容简介：</label>
+                    <textarea name="description" rows="4" placeholder="写下这段回忆或罪证的背景..." style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-family: inherit; resize: vertical;">{{ media.description or '' }}</textarea>
+                </div>
+
                 <div style="text-align: right; margin-top: 20px;">
                     <a href="{{ url_for('index') }}" style="margin-right: 15px; color: #666; text-decoration: none;">取消</a>
                     <button type="submit" class="btn-primary">保存修改</button>
@@ -52,7 +59,7 @@
 
             <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
 
-            <!-- 删除表单 -->
+            <!-- 删除表单 (独立提交) -->
             <form method="POST" onsubmit="return confirm('确定要彻底删除这个文件吗？此操作不可恢复！');">
                 <input type="hidden" name="action" value="delete">
                 <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer;">

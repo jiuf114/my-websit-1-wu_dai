@@ -46,7 +46,6 @@
                 <div class="card member-card" data-index="{{ loop.index0 }}">
                     <div class="member-header">
                         <h3>{{ member.username }}</h3>
-                        <!-- 如果当前登录的就是这个成员/管理员，显示修改按钮 -->
                         {% if session.get('username') == member.username or is_admin %}
                         <a href="{{ url_for('edit_profile', user_id=member.id) }}" class="btn-edit">✏️ 修改档案</a>
                         {% endif %}
@@ -66,7 +65,7 @@
                 {% endfor %}
             </div>
 
-            <!-- 翻页控制器 (成员超过 4 人时才显示) -->
+            <!-- 翻页控制器 -->
             <div class="pagination-container" id="pagination" style="display: none;">
                 <button class="btn-page" id="prevBtn">上一页</button>
                 <span class="page-info" id="pageInfo">第 1 页 / 共 1 页</span>
@@ -78,17 +77,14 @@
         <section class="memory-section" style="margin-bottom: 30px;">
             <h2 class="page-title">📸 共同的回忆</h2>
 
-            <!-- 上传区 -->
             <div class="card input-card" style="margin-bottom: 20px;">
                 {% if session.get('username') %}
                     <form action="{{ url_for('upload_media') }}" method="POST" enctype="multipart/form-data" class="comment-form">
                         <div style="margin-bottom: 10px;">
                             <input type="file" name="file" accept="image/*, video/*" required
                                    style="border: 1px dashed #d1d5da; padding: 10px; border-radius: 6px; width: 100%; background: #fff; box-sizing: border-box;">
-                            <!-- 新增：简介输入框 -->
                             <input type="text" name="description" placeholder="为这段回忆写个简介吧..."
                                    style="width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #d1d5da; border-radius: 6px; box-sizing: border-box;">
-                            <!-- 保留分类标识 -->
                             <input type="hidden" name="category" value="memory">
                         </div>
                         <div class="form-action"><button type="submit" class="btn-primary">上传回忆</button></div>
@@ -98,7 +94,6 @@
                 {% endif %}
             </div>
 
-            <!-- 分类切换按钮 (Tabs) -->
             {% if media_list %}
             <div class="media-tabs">
                 <button class="tab-btn active" onclick="switchTab('all')">📁 全部</button>
@@ -106,11 +101,9 @@
                 <button class="tab-btn" onclick="switchTab('video')">🎬 视频</button>
             </div>
 
-            <!-- 媒体展示区 -->
             <div class="media-gallery" id="memoryGallery">
                 {% for media in media_list %}
                 <div class="card media-item" data-type="{{ media.file_type }}">
-                    <!-- 预览区 -->
                     {% if media.file_type == 'image' %}
                     <a href="javascript:void(0);" onclick="openLightbox('{{ url_for('static', filename='uploads/' + media.filename) }}')" class="media-preview">
                         <img src="{{ url_for('static', filename='uploads/' + media.filename) }}" alt="回忆图片">
@@ -121,14 +114,12 @@
                     </video>
                     {% endif %}
 
-                    <!-- 简介区 -->
                     {% if media.description %}
                     <div class="media-desc" title="{{ media.description }}">
                         {{ media.description }}
                     </div>
                     {% endif %}
 
-                    <!-- 底部信息栏 -->
                     <div class="media-info">
                         <div class="media-info-left">
                             <span>{{ '📷 图片' if media.file_type == 'image' else '🎬 视频' }}</span>
@@ -148,10 +139,11 @@
 
         <hr class="divider">
 
-                <!-- 下半页：罪人审判 -->
+        <!-- 下半页：罪人审判 -->
         <section class="sinner-section">
             <h2 class="page-title danger-text">⚠️ 罪人审判庭 (wu_dai)</h2>
 
+            <!-- 头像与罪行网格 -->
             <div class="card profile-card" style="align-items: flex-start;">
                 <div class="profile-avatar" style="flex-shrink: 0;">
                     <img src="{{ url_for('static', filename='yizhao.jpg') }}" alt="罪人照片">
@@ -161,7 +153,6 @@
                     <h2>wu_dai <span class="danger-badge">极度危险</span></h2>
                     <p class="description" style="margin-bottom: 15px;">抖M，可能是抖S，无恐惧之人(无视风险闭眼舔包)，最神经之人，懒惰之罪</p>
 
-                    <!-- 添加罪行输入框 -->
                     {% if session.get('username') %}
                     <form action="{{ url_for('add_sin') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
                         <input type="text" name="content" placeholder="揭露一条新的罪行..." required
@@ -178,7 +169,6 @@
                     {% if sins_list %}
                     <div class="sin-grid">
                         {% for sin in sins_list %}
-                        <!-- 超过 3 个的加上 hidden-sin 类进行折叠 -->
                         <div class="sin-card {% if loop.index > 3 %}hidden-sin{% endif %}">
                             <div class="sin-content" title="{{ sin.content }}">{{ sin.content }}</div>
                             <div class="sin-footer">
@@ -212,11 +202,91 @@
                 </div>
             </div>
 
-            <!-- 犯罪现场记录区块 (保持原样，无需改动) -->
+            <!-- 🎬 犯罪现场记录区块 (已按共同回忆样式重构) -->
             <div class="media-card card">
                 <h3 class="section-title">🎬 犯罪现场记录</h3>
-                <!-- 上传区、视频区、图片区保持你之前的代码不变 -->
-                ...
+
+                <!-- 犯罪现场上传区 -->
+                <div class="input-card" style="background: #fafbfc; border: 1px dashed #ccc; margin-bottom: 20px; padding: 15px; border-radius: 8px;">
+                    {% if session.get('username') %}
+                        <form action="{{ url_for('upload_media') }}" method="POST" enctype="multipart/form-data" class="comment-form">
+                            <div style="margin-bottom: 10px;">
+                                <input type="file" name="file" accept="image/*, video/*" required
+                                       style="border: 1px dashed #d1d5da; padding: 10px; border-radius: 6px; width: 100%; background: #fff; box-sizing: border-box;">
+                                <input type="text" name="description" placeholder="为这段罪证写个简介（可选）..."
+                                       style="width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #d1d5da; border-radius: 6px; box-sizing: border-box;">
+                                <input type="hidden" name="category" value="crime">
+                            </div>
+                            <div class="form-action"><button type="submit" class="btn-primary" style="background-color: #e74c3c;">上传罪证</button></div>
+                        </form>
+                    {% else %}
+                        <div class="login-prompt"><p>登录后可上传新的罪证！</p></div>
+                    {% endif %}
+                </div>
+
+                {% if crime_videos or crime_images %}
+                <!-- 也加上分类切换 -->
+                <div class="media-tabs">
+                    <button class="tab-btn active" onclick="switchCrimeTab('all')">📁 全部</button>
+                    <button class="tab-btn" onclick="switchCrimeTab('image')">📷 图片</button>
+                    <button class="tab-btn" onclick="switchCrimeTab('video')">🎬 视频</button>
+                </div>
+
+                <!-- 媒体网格（把视频和图片统一按卡片网格展示） -->
+                <div class="media-gallery" id="crimeGallery">
+                    <!-- 渲染视频 -->
+                    {% for v in crime_videos %}
+                    <div class="card media-item crime-media-item" data-type="video">
+                        <video controls preload="metadata" class="media-preview">
+                            <source src="{{ url_for('static', filename='uploads/' + v.filename) }}" type="video/mp4">
+                        </video>
+
+                        {% if v.description %}
+                        <div class="media-desc" title="{{ v.description }}">
+                            {{ v.description }}
+                        </div>
+                        {% endif %}
+
+                        <div class="media-info">
+                            <div class="media-info-left">
+                                <span>🎬 视频</span>
+                                {% if session.get('user_id') == v.uploader_id or is_admin %}
+                                <a href="{{ url_for('edit_media', media_id=v.id) }}" class="edit-btn">✏️ 编辑</a>
+                                {% endif %}
+                            </div>
+                            <span class="media-time">{{ v.upload_time }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <!-- 渲染图片 -->
+                    {% for img in crime_images %}
+                    <div class="card media-item crime-media-item" data-type="image">
+                        <a href="javascript:void(0);" onclick="openLightbox('{{ url_for('static', filename='uploads/' + img.filename) }}')" class="media-preview">
+                            <img src="{{ url_for('static', filename='uploads/' + img.filename) }}" alt="罪证截图">
+                        </a>
+
+                        {% if img.description %}
+                        <div class="media-desc" title="{{ img.description }}">
+                            {{ img.description }}
+                        </div>
+                        {% endif %}
+
+                        <div class="media-info">
+                            <div class="media-info-left">
+                                <span>📷 图片</span>
+                                {% if session.get('user_id') == img.uploader_id or is_admin %}
+                                <a href="{{ url_for('edit_media', media_id=img.id) }}" class="edit-btn">✏️ 编辑</a>
+                                {% endif %}
+                            </div>
+                            <span class="media-time">{{ img.upload_time }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state"><p>暂未记录到罪证。</p></div>
+                {% endif %}
             </div>
         </section>
     </div>
@@ -226,116 +296,6 @@
         <span class="lightbox-close" onclick="closeLightbox()">✖ 返回</span>
         <img id="lightboxImg" src="" alt="放大图片">
     </div>
-
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const cards = document.querySelectorAll('.member-card');
-            const itemsPerPage = 4; // 设置每页最多显示的人数
-            let currentPage = 0;
-            const totalPages = Math.ceil(cards.length / itemsPerPage);
-
-            const paginationContainer = document.getElementById('pagination');
-            const prevBtn = document.getElementById('prevBtn');
-            const nextBtn = document.getElementById('nextBtn');
-            const pageInfo = document.getElementById('pageInfo');
-
-            // 如果总人数大于 4，则显示翻页按钮
-            if (cards.length > itemsPerPage) {
-                paginationContainer.style.display = 'flex';
-            }
-
-            function renderPage() {
-                // 遍历所有卡片，根据当前页决定显示还是隐藏
-                cards.forEach((card, index) => {
-                    if (index >= currentPage * itemsPerPage && index < (currentPage + 1) * itemsPerPage) {
-                        card.classList.remove('hidden-member');
-                    } else {
-                        card.classList.add('hidden-member');
-                    }
-                });
-
-                // 更新 UI 状态
-                pageInfo.textContent = `第 ${currentPage + 1} 页 / 共 ${totalPages} 页`;
-                prevBtn.disabled = currentPage === 0;
-                nextBtn.disabled = currentPage === totalPages - 1;
-            }
-
-            // 按钮事件绑定
-            prevBtn.addEventListener('click', function() {
-                if (currentPage > 0) {
-                    currentPage--;
-                    renderPage();
-                }
-            });
-
-            nextBtn.addEventListener('click', function() {
-                if (currentPage < totalPages - 1) {
-                    currentPage++;
-                    renderPage();
-                }
-            });
-
-            // 初始化渲染第一页
-            renderPage();
-        });
-
-        // 切换犯罪现场视频及其简介
-        function changeCrimeVideo(src, description) {
-            const videoPlayer = document.getElementById('mainCrimeVideo');
-            if (videoPlayer) {
-                videoPlayer.src = src;
-                videoPlayer.load();
-                videoPlayer.play();
-            }
-
-            // 动态更新简介展示框
-            const descBox = document.getElementById('mainCrimeDesc');
-            if (descBox) {
-                if (description && description.trim() !== '') {
-                    descBox.innerHTML = description;
-                    descBox.style.display = 'block';
-                } else {
-                    descBox.style.display = 'none';
-                }
-            }
-        }
-
-        // 打开图片灯箱
-        function openLightbox(imageSrc) {
-            const lightbox = document.getElementById('imageLightbox');
-            const img = document.getElementById('lightboxImg');
-            img.src = imageSrc;
-            lightbox.style.display = 'flex'; // 显示
-        }
-
-        // 关闭图片灯箱
-        function closeLightbox() {
-            const lightbox = document.getElementById('imageLightbox');
-            lightbox.style.display = 'none';
-            document.getElementById('lightboxImg').src = ''; // 清空图片节省内存
-        }
-
-        // 共同回忆板块：分类切换逻辑
-        function switchTab(type) {
-            // 1. 切换按钮的选中状态
-            const buttons = document.querySelectorAll('.media-tabs .tab-btn');
-            buttons.forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
-
-            // 2. 筛选媒体卡片
-            const items = document.querySelectorAll('#memoryGallery .media-item');
-            items.forEach(item => {
-                const itemType = item.getAttribute('data-type');
-                if (type === 'all' || itemType === type) {
-                    item.style.display = 'flex'; // 显示
-                } else {
-                    item.style.display = 'none'; // 隐藏
-                }
-            });
-        }
-
-
-    </script>
 
     <!-- 修改罪行的隐藏弹窗 -->
     <div id="editSinModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; align-items: center; justify-content: center;">
@@ -352,7 +312,52 @@
     </div>
 
     <script>
-        // ... 原有的翻页等 JS 代码 ...
+        // 小队成员翻页逻辑
+        document.addEventListener("DOMContentLoaded", function () {
+            const cards = document.querySelectorAll('.member-card');
+            const itemsPerPage = 4;
+            let currentPage = 0;
+            const totalPages = Math.ceil(cards.length / itemsPerPage);
+
+            const paginationContainer = document.getElementById('pagination');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const pageInfo = document.getElementById('pageInfo');
+
+            if (cards.length > itemsPerPage) {
+                paginationContainer.style.display = 'flex';
+            }
+
+            function renderPage() {
+                cards.forEach((card, index) => {
+                    if (index >= currentPage * itemsPerPage && index < (currentPage + 1) * itemsPerPage) {
+                        card.classList.remove('hidden-member');
+                    } else {
+                        card.classList.add('hidden-member');
+                    }
+                });
+
+                pageInfo.textContent = `第 ${currentPage + 1} 页 / 共 ${totalPages} 页`;
+                prevBtn.disabled = currentPage === 0;
+                nextBtn.disabled = currentPage === totalPages - 1;
+            }
+
+            prevBtn.addEventListener('click', function() {
+                if (currentPage > 0) {
+                    currentPage--;
+                    renderPage();
+                }
+            });
+
+            nextBtn.addEventListener('click', function() {
+                if (currentPage < totalPages - 1) {
+                    currentPage++;
+                    renderPage();
+                }
+            });
+
+            renderPage();
+        });
 
         // 罪行折叠控制
         function toggleSins() {
@@ -378,6 +383,43 @@
 
         function closeEditSin() {
             document.getElementById('editSinModal').style.display = 'none';
+        }
+
+        // 打开/关闭图片灯箱
+        function openLightbox(imageSrc) {
+            document.getElementById('lightboxImg').src = imageSrc;
+            document.getElementById('imageLightbox').style.display = 'flex';
+        }
+
+        function closeLightbox() {
+            document.getElementById('imageLightbox').style.display = 'none';
+            document.getElementById('lightboxImg').src = '';
+        }
+
+        // 共同回忆板块：分类切换逻辑
+        function switchTab(type) {
+            const buttons = document.querySelectorAll('.memory-section .media-tabs .tab-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            const items = document.querySelectorAll('#memoryGallery .media-item');
+            items.forEach(item => {
+                const itemType = item.getAttribute('data-type');
+                item.style.display = (type === 'all' || itemType === type) ? 'flex' : 'none';
+            });
+        }
+
+        // 犯罪现场板块：分类切换逻辑
+        function switchCrimeTab(type) {
+            const buttons = document.querySelectorAll('.sinner-section .media-tabs .tab-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            const items = document.querySelectorAll('#crimeGallery .crime-media-item');
+            items.forEach(item => {
+                const itemType = item.getAttribute('data-type');
+                item.style.display = (type === 'all' || itemType === type) ? 'flex' : 'none';
+            });
         }
     </script>
 </body>

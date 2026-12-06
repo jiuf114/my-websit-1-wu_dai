@@ -7,23 +7,13 @@ wu_dai的罪证上传
 ps:视频限制100MB(服务器内存有限)
 """
 
-import pymysql
 import os
 import time
 from werkzeug.utils import secure_filename
 from flask import (Flask, request, render_template, flash,
                    url_for, redirect, session)
-from init_db import init_database, get_db_connection
-
-DB_CONFIG = {
-    'host': '127.0.0.1',
-    'port': 3306,
-    'user': 'root',
-    'password': 'db123',
-    'charset': 'utf8mb4',
-    'database': 'wu_dai',
-    'cursorclass': pymysql.cursors.DictCursor
-}
+import models
+from init_db import init_database
 
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'
@@ -34,38 +24,14 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB
 if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 
-def get_db_connection():
-    return pymysql.connect(**DB_CONFIG)
-
 
 @app.route('/')
 def index():
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id, username, tags, intro, highlight FROM user WHERE username <> 'admin'")
-            members = cursor.fetchall()
-
-            # 媒体查询不变
-            cursor.execute("SELECT * FROM media WHERE category = 'memory' ORDER BY upload_time DESC")
-            memory_list = cursor.fetchall()
-            cursor.execute(
-                "SELECT * FROM media WHERE category = 'crime' AND file_type = 'video' ORDER BY upload_time DESC")
-            crime_videos = cursor.fetchall()
-            cursor.execute(
-                "SELECT * FROM media WHERE category = 'crime' AND file_type = 'image' ORDER BY upload_time DESC")
-            crime_images = cursor.fetchall()
-
-            # 新增：查询所有罪行
-            cursor.execute("""
-                           SELECT s.id, s.content, s.uploader_id, s.create_time, u.username
-                           FROM sins s
-                                    LEFT JOIN user u ON s.uploader_id = u.id
-                           ORDER BY s.create_time DESC
-                           """)
-            sins_list = cursor.fetchall()
-    finally:
-        conn.close()
+    members = models.get_all_members()
+    memory_list = models.get_media_by_category('memory')
+    crime_videos = models.get_media_by_category('crime', 'video')
+    crime_images = models.get_media_by_category('crime', 'image')
+    sins_list = models.get_all_sins()
 
     is_admin = session.get('username') == 'admin'
 
@@ -90,20 +56,11 @@ def add_sin():
         flash("罪行内容不能为空！")
         return redirect(url_for('index'))
 
-    conn = get_db_connection()
     try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "INSERT INTO sins (uploader_id, content) VALUES (%s, %s)",
-                (session.get('user_id'), content)
-            )
-        conn.commit()
+        models.create_sin(session.get('user_id'), content)
         flash("罪行已记录！")
     except Exception as e:
-        conn.rollback()
         flash(f"记录失败: {e}")
-    finally:
-        conn.close()
     return redirect(url_for('index'))
 
 
@@ -116,23 +73,19 @@ def edit_sin(sin_id):
     if not new_content:
         return redirect(url_for('index'))
 
-    conn = get_db_connection()
+    sin = models.get_sin_by_id(sin_id)
+    if not sin:
+        return redirect(url_for('index'))
+
+    if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
+        flash("你无权修改此罪行！")
+        return redirect(url_for('index'))
+
     try:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT uploader_id FROM sins WHERE id=%s", (sin_id,))
-            sin = cursor.fetchone()
-            if not sin:
-                return redirect(url_for('index'))
-
-            if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
-                flash("你无权修改此罪行！")
-                return redirect(url_for('index'))
-
-            cursor.execute("UPDATE sins SET content=%s WHERE id=%s", (new_content, sin_id))
-        conn.commit()
+        models.update_sin(sin_id, new_content)
         flash("罪行修改成功！")
-    finally:
-        conn.close()
+    except Exception as e:
+        flash(f"修改失败: {e}")
     return redirect(url_for('index'))
 
 
@@ -141,98 +94,49 @@ def delete_sin(sin_id):
     if 'username' not in session:
         return redirect(url_for('login'))
 
-    conn = get_db_connection()
+    sin = models.get_sin_by_id(sin_id)
+    if not sin:
+        return redirect(url_for('index'))
+
+    if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
+        flash("你无权删除此罪行！")
+        return redirect(url_for('index'))
+
     try:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT uploader_id FROM sins WHERE id=%s", (sin_id,))
-            sin = cursor.fetchone()
-            if not sin:
-                return redirect(url_for('index'))
-
-            if session.get('username') != 'admin' and sin['uploader_id'] != session.get('user_id'):
-                flash("你无权删除此罪行！")
-                return redirect(url_for('index'))
-
-            cursor.execute("DELETE FROM sins WHERE id=%s", (sin_id,))
-        conn.commit()
+        models.delete_sin(sin_id)
         flash("罪行已撤销！")
-    finally:
-        conn.close()
+    except Exception as e:
+        flash(f"删除失败: {e}")
     return redirect(url_for('index'))
-
-#评价发布是否要更改为罪行审判？ //直接将评价改为罪行？有感觉吗？
-# @app.route('/add_comment', methods=['POST'])
-# def add_comment():
-#     if 'username' not in session:
-#         flash("请先登录后再发表评价！")
-#         return redirect(url_for('login'))
-#
-#     content = request.form.get('content', '').strip()
-#     if not content:
-#         flash("评价内容不能为空！")
-#         return redirect(url_for('index'))
-#
-#     conn = get_db_connection()
-#     try:
-#         with conn.cursor() as cursor:
-#             cursor.execute(
-#                 "INSERT INTO comments (username, content) VALUES (%s, %s)",
-#                 (session['username'], content)
-#             )
-#         conn.commit()
-#         flash("评价发布成功！")
-#     except Exception as e:
-#         conn.rollback()
-#         flash(f"发布失败: {e}")
-#     finally:
-#         conn.close()
-#     return redirect(url_for('index'))
 
 
 @app.route('/edit_profile/<int:user_id>', methods=['GET', 'POST'])
 def edit_profile(user_id):
-    '''
-    admin::123456
-    :param user_id:
-    :return:
-    '''
     if 'username' not in session:
         flash("请先登录！")
         return redirect(url_for('login'))
 
-    # 判断当前操作者是不是管理员，管理员允许修改所有数据
     is_admin = session.get('username') == 'admin'
+    user_info = models.get_user_by_id(user_id)
 
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM user WHERE id=%s", (user_id,))
-            user_info = cursor.fetchone()
+    if not user_info:
+        flash("用户不存在！")
+        return redirect(url_for('index'))
 
-            if not user_info:
-                flash("用户不存在！")
-                return redirect(url_for('index'))
+    if user_info['username'] != session['username'] and not is_admin:
+        flash("你无权修改他人的档案！")
+        return redirect(url_for('index'))
 
-            # 核心修改：如果不是本人，且不是管理员，则拒绝
-            if user_info['username'] != session['username'] and not is_admin:
-                flash("你无权修改他人的档案！")
-                return redirect(url_for('index'))
-
-            # 如果是管理员修改别人的档案，需要同步更新 user 表的 username 吗？
-            # 通常管理员改的是别人简介，所以提交上来的表单不包含用户名修改
-            if request.method == 'POST':
-                tags = request.form.get('tags', '')
-                intro = request.form.get('intro', '')
-                highlight = request.form.get('highlight', '')
-                cursor.execute(
-                    "UPDATE user SET tags=%s, intro=%s, highlight=%s WHERE id=%s",
-                    (tags, intro, highlight, user_id)
-                )
-                conn.commit()
-                flash("档案已更新！")
-                return redirect(url_for('index'))
-    finally:
-        conn.close()
+    if request.method == 'POST':
+        tags = request.form.get('tags', '')
+        intro = request.form.get('intro', '')
+        highlight = request.form.get('highlight', '')
+        try:
+            models.update_user_profile(user_id, tags, intro, highlight)
+            flash("档案已更新！")
+            return redirect(url_for('index'))
+        except Exception as e:
+            flash(f"更新失败: {e}")
 
     return render_template('edit_profile.html', user=user_info)
 
@@ -247,17 +151,8 @@ def login():
             flash("用户名和密码都不能为空！")
             return redirect(url_for('login'))
 
-        conn = None
         try:
-            conn = get_db_connection()
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT id, username FROM user "
-                    "WHERE username=%s AND password=%s",
-                    (username, password)
-                )
-                result = cursor.fetchone()
-
+            result = models.get_user_by_credentials(username, password)
             if result:
                 session['username'] = result['username']
                 session['user_id'] = result['id']
@@ -266,12 +161,9 @@ def login():
             else:
                 flash("用户名或密码错误，请重新尝试。")
                 return redirect(url_for('login'))
-        except pymysql.MySQLError as e:
+        except Exception as e:
             flash(f"数据库连接或查询出错: {e}")
             return redirect(url_for('login'))
-        finally:
-            if conn:
-                conn.close()
 
     return render_template('login.html')
 
@@ -299,41 +191,19 @@ def register():
             flash("两次输入的密码不一致！", "error")
             return redirect(url_for('register'))
 
-        conn = None
+        if models.get_user_id_by_username(username):
+            flash("该用户名已被占用，请换一个！", "error")
+            return redirect(url_for('register'))
+
         try:
-            conn = get_db_connection()
-            with conn.cursor() as cursor:
-                cursor.execute("SELECT id FROM user WHERE username=%s", (username,))
-                if cursor.fetchone():
-                    flash("该用户名已被占用，请换一个！", "error")
-                    return redirect(url_for('register'))
-
-                default_tags = "无"
-                default_intro = "无"
-                default_highlight = "暂无高光记录"
-
-                sql = """
-                      INSERT INTO user (username, password, tags, intro, highlight)
-                      VALUES (%s, %s, %s, %s, %s)
-                      """
-                cursor.execute(sql, (username, password, default_tags, default_intro, default_highlight))
-                new_user_id = cursor.lastrowid
-
-            conn.commit()
-
+            new_user_id = models.create_user(username, password)
             session['username'] = username
             session['user_id'] = new_user_id
             flash("注册成功！欢迎归队！", "success")
             return redirect(url_for('index'))
-
-        except pymysql.MySQLError as e:
-            if conn:
-                conn.rollback()
+        except Exception as e:
             flash(f"注册失败，数据库错误: {e}", "error")
             return redirect(url_for('register'))
-        finally:
-            if conn:
-                conn.close()
 
     return render_template('register.html')
 
@@ -354,51 +224,31 @@ def account_settings():
             flash("用户名不能为空！", "error")
             return redirect(url_for('account_settings'))
 
-        conn = get_db_connection()
+        # 验证原密码
+        user = models.get_user_by_credentials(session['username'], old_password)
+        if not user:
+            flash("原密码错误，无法修改设置！", "error")
+            return redirect(url_for('account_settings'))
+
+        # 换名时检查占用
+        if new_username != session['username']:
+            if models.get_user_id_by_username(new_username):
+                flash("该用户名已被占用，请换一个！", "error")
+                return redirect(url_for('account_settings'))
+
+        if new_password and new_password != confirm_password:
+            flash("两次输入的新密码不一致！", "error")
+            return redirect(url_for('account_settings'))
+
         try:
-            with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM user WHERE username=%s AND password=%s",
-                               (session['username'], old_password))
-                user = cursor.fetchone()
-
-                if not user:
-                    flash("原密码错误，无法修改设置！", "error")
-                    return redirect(url_for('account_settings'))
-
-                if new_username != session['username']:
-                    cursor.execute("SELECT id FROM user WHERE username=%s", (new_username,))
-                    if cursor.fetchone():
-                        flash("该用户名已被占用，请换一个！", "error")
-                        return redirect(url_for('account_settings'))
-
-                if new_password:
-                    if new_password != confirm_password:
-                        flash("两次输入的新密码不一致！", "error")
-                        return redirect(url_for('account_settings'))
-                    update_sql = "UPDATE user SET username=%s, password=%s WHERE id=%s"
-                    cursor.execute(update_sql, (new_username, new_password, user['id']))
-                else:
-                    update_sql = "UPDATE user SET username=%s WHERE id=%s"
-                    cursor.execute(update_sql, (new_username, user['id']))
-
-                # 同步更新旧评论的名字
-                if new_username != session['username']:
-                    cursor.execute("UPDATE comments SET username=%s WHERE username=%s",
-                                   (new_username, session['username']))
-
-            conn.commit()
-
+            models.update_user_credentials(user['id'], new_username, new_password or None)
             session.pop('username', None)
             session.pop('user_id', None)
             flash("账户信息修改成功，请重新登录！", "success")
             return redirect(url_for('login'))
-
-        except pymysql.MySQLError as e:
-            conn.rollback()
+        except Exception as e:
             flash(f"修改失败，数据库错误: {e}", "error")
             return redirect(url_for('account_settings'))
-        finally:
-            conn.close()
 
     return render_template('account_settings.html')
 
@@ -415,42 +265,36 @@ def upload_media():
 
     file = request.files['file']
     category = request.form.get('category', 'memory')
-    description = request.form.get('description', '').strip()  # 新增：获取简介
+    description = request.form.get('description', '').strip()
 
     if file.filename == '':
         flash("没有选择文件！")
         return redirect(url_for('index'))
 
-    if file:
-        ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
+    ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
 
-        if ext in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-            file_type = 'image'
-        elif ext in ['mp4', 'webm', 'ogg']:
-            file_type = 'video'
-        else:
-            flash("只支持图片(jpg, png等)或视频(mp4等)格式！")
-            return redirect(url_for('index'))
+    if ext in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+        file_type = 'image'
+    elif ext in ['mp4', 'webm', 'ogg']:
+        file_type = 'video'
+    else:
+        flash("只支持图片(jpg, png等)或视频(mp4等)格式！")
+        return redirect(url_for('index'))
 
-        safe_name = secure_filename(file.filename)
-        unique_filename = f"{int(time.time())}_{safe_name}"
+    safe_name = secure_filename(file.filename)
+    unique_filename = f"{int(time.time())}_{safe_name}"
+    file.save(os.path.join(app.config['UPLOAD_FOLDER'], unique_filename))
 
-        file.save(os.path.join(app.config['UPLOAD_FOLDER'], unique_filename))
-
-        conn = get_db_connection()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO media (filename, file_type, category, uploader_id, description) VALUES (%s, %s, %s, %s, %s)",
-                    (unique_filename, file_type, category, session.get('user_id'), description)   #读取简介
-                )
-            conn.commit()
-            flash("文件上传成功！")
-        except Exception as e:
-            conn.rollback()
-            flash(f"数据库保存失败: {e}")
-        finally:
-            conn.close()
+    try:
+        models.create_media(unique_filename, file_type, category,
+                            session.get('user_id'), description)
+        flash("文件上传成功！")
+    except Exception as e:
+        # 数据库失败则清理已保存的文件
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        flash(f"数据库保存失败: {e}")
 
     return redirect(url_for('index'))
 
@@ -462,52 +306,45 @@ def edit_media(media_id):
         flash("请先登录！")
         return redirect(url_for('login'))
 
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM media WHERE id=%s", (media_id,))
-            media = cursor.fetchone()
-            if not media:
-                flash("文件不存在！")
-                return redirect(url_for('index'))
+    media = models.get_media_by_id(media_id)
+    if not media:
+        flash("文件不存在！")
+        return redirect(url_for('index'))
 
-            # 权限判断：是上传者本人 或 管理员
-            is_admin = session.get('username') == 'admin'
-            is_owner = media['uploader_id'] == session.get('user_id')
+    is_admin = session.get('username') == 'admin'
+    is_owner = media['uploader_id'] == session.get('user_id')
 
-            if not is_admin and not is_owner:
-                flash("你无权操作此文件！")
-                return redirect(url_for('index'))
+    if not is_admin and not is_owner:
+        flash("你无权操作此文件！")
+        return redirect(url_for('index'))
 
-            if request.method == 'POST':
-                action = request.form.get('action')
+    if request.method == 'POST':
+        action = request.form.get('action')
 
-                if action == 'delete':
-                    cursor.execute("DELETE FROM media WHERE id=%s", (media_id,))
-                    conn.commit()
-                    file_path = os.path.join(app.config['UPLOAD_FOLDER'], media['filename'])
-                    if os.path.exists(file_path):
-                        os.remove(file_path)
-                    flash("文件已彻底删除！")
-                    return redirect(url_for('index'))
+        if action == 'delete':
+            try:
+                models.delete_media(media_id)
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], media['filename'])
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                flash("文件已彻底删除！")
+            except Exception as e:
+                flash(f"删除失败: {e}")
+            return redirect(url_for('index'))
 
-                # 接收新分类和新简介
-                new_category = request.form.get('category')
-                new_description = request.form.get('description', '').strip()
+        new_category = request.form.get('category')
+        new_description = request.form.get('description', '').strip()
 
-                if new_category in ['memory', 'crime']:
-                    # 更新数据库（加上 description）
-                    cursor.execute(
-                        "UPDATE media SET category=%s, description=%s WHERE id=%s",
-                        (new_category, new_description, media_id)
-                    )
-                    conn.commit()
-                    flash("分类与简介修改成功！")
-                    return redirect(url_for('index'))
-    finally:
-        conn.close()
+        if new_category in ['memory', 'crime']:
+            try:
+                models.update_media(media_id, new_category, new_description)
+                flash("分类与简介修改成功！")
+            except Exception as e:
+                flash(f"修改失败: {e}")
+            return redirect(url_for('index'))
 
     return render_template('edit_media.html', media=media)
+
 
 if __name__ == "__main__":
     # init_db()

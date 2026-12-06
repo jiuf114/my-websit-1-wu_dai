@@ -57,7 +57,6 @@ def init_database():
                                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
                            """)
 
-            # 找到创建 comments 表的地方，替换为：
             # 2. 创建 sins 表
             cursor.execute("""
                            CREATE TABLE IF NOT EXISTS sins
@@ -116,9 +115,9 @@ def init_database():
             if not cursor.fetchone():
                 cursor.execute("""
                                INSERT INTO user (username, password, tags, intro, highlight)
-                               VALUES ('admin', '123456', '无', '无', '无')
+                               VALUES ('admin', ':123456', '无', '无', '无')
                                """)
-                print("✅ 初始化完成：已创建数据表并生成默认管理员 (admin/123456)")
+                print("✅ 初始化完成：已创建数据表并生成默认管理员 (admin/:123456)")
             else:
                 print("ℹ️ 数据库已存在，跳过初始化。")
 
